@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeQuest: Personal Edition v4</title>
+    <style>
+        :root {
+            --bg: #1a1a2e; --card: #16213e; --secondary: #0f3460;
+            --text: #e2e2e2; --accent: #4ecca3; --primary: #e94560;
+        }
+        [data-theme="light"] {
+            --bg: #f0f2f5; --card: #ffffff; --secondary: #e1e4e8;
+            --text: #2c3e50; --accent: #27ae60; --primary: #d63031;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; padding: 20px; transition: 0.3s; }
+        .container { width: 100%; max-width: 500px; background: var(--card); padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); position: relative; }
+        
+        .theme-toggle { position: absolute; top: 15px; right: 15px; cursor: pointer; font-size: 1.2rem; }
+        .header-area { text-align: center; margin-bottom: 20px; }
+        .editable-name { font-size: 1.5rem; color: var(--accent); border-bottom: 2px dashed var(--primary); cursor: pointer; font-weight: bold; }
+
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; background: var(--secondary); padding: 15px; border-radius: 12px; }
+        .stat-val { font-size: 1.5rem; font-weight: bold; color: var(--accent); }
+
+        .section-title { font-size: 0.9rem; color: var(--accent); margin: 15px 0 5px; text-transform: uppercase; font-weight: bold; }
+        .list-container { max-height: 180px; overflow-y: auto; background: rgba(0,0,0,0.05); border-radius: 10px; padding: 10px; border: 1px solid var(--secondary); margin-bottom: 10px; }
+        .item { padding: 8px; border-bottom: 1px solid var(--secondary); display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; }
+        .item.active { background: rgba(78, 204, 163, 0.1); border-left: 4px solid var(--accent); font-weight: bold; }
+
+        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        button { padding: 10px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; background: var(--secondary); color: var(--text); transition: 0.2s; }
+        button:hover { filter: brightness(1.1); }
+        .btn-main { background: var(--accent); color: white; grid-column: span 2; }
+        .btn-boss { background: var(--primary); color: white; grid-column: span 2; }
+
+        .config-area { margin-top: 20px; background: var(--card); padding: 20px; border-radius: 15px; width: 100%; max-width: 460px; border: 1px solid var(--accent); }
+        .input-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; border-bottom: 1px solid var(--secondary); padding-bottom: 15px; }
+        label { font-size: 0.85rem; font-weight: bold; }
+        input { padding: 8px; border-radius: 5px; border: 1px solid var(--secondary); background: var(--bg); color: var(--text); }
+        .delete-btn { color: var(--primary); cursor: pointer; font-weight: bold; margin-left: 10px; }
+        #log { font-size: 0.8rem; text-align: center; margin-top: 10px; color: var(--accent); }
+    </style>
+</head>
+<body data-theme="dark">
+
+<div class="container">
+    <div class="theme-toggle" onclick="toggleTheme()">🌓</div>
+    <div class="header-area">
+        <h1>⚔️ LifeQuest</h1>
+        <span id="user-name" class="editable-name" onclick="changeName()">Chiến Binh</span>
+    </div>
+    
+    <div class="stats">
+        <div style="text-align: center;">⭐ EXP<br><span id="exp-display" class="stat-val">0</span></div>
+        <div style="text-align: center;">🏆 Cấp độ<br><span id="lvl-display" class="stat-val">1</span></div>
+    </div>
+
+    <p class="section-title">Lộ trình Checkpoint</p>
+    <div id="cp-list" class="list-container"></div>
+
+    <p class="section-title">Quest Bổ trợ</p>
+    <div id="act-list" class="list-container"></div>
+
+    <div class="actions">
+        <button class="btn-main" onclick="nextCP()">🏁 TỚI CHECKPOINT TIẾP THEO</button>
+        <button class="btn-boss" onclick="fightBoss()">⚔️ <span id="boss-name-display">BOSS</span> (Cần <span id="boss-req-display">150</span> EXP)</button>
+        <button onclick="resetDay()" style="grid-column: span 2; font-size: 0.7rem; opacity: 0.6;">Bắt đầu ngày mới</button>
+    </div>
+    <div id="log">Sẵn sàng hành trình!</div>
+</div>
+
+<div class="config-area">
+    <p class="section-title" style="color: var(--primary);">⚙️ TRUNG TÂM ĐIỀU KHIỂN</p>
+    
+    <div class="input-group">
+        <label>Tên Boss (Thuyết trình, Kiểm tra...):</label>
+        <input type="text" id="boss-name-input" onchange="updateBossInfo()" placeholder="Nhập tên Boss">
+        
+        <label>Độ khó (EXP đánh Boss):</label>
+        <input type="number" id="boss-req-input" onchange="updateBossInfo()" placeholder="150">
+        
+        <label>Phần thưởng khi lên cấp:</label>
+        <input type="text" id="reward-input" onchange="updateReward()" placeholder="Ví dụ: Ăn ngon">
+    </div>
+
+    <div class="input-group">
+        <label>Thêm Quest bổ trợ mới:</label>
+        <div style="display:flex; gap:5px;">
+            <input type="text" id="new-act-name" placeholder="Tên Quest" style="flex:2;">
+            <input type="number" id="new-act-exp" placeholder="EXP" style="flex:1;">
+            <button onclick="addAct()" style="background:var(--accent); color:white; width:40px;">+</button>
+        </div>
+    </div>
+
+    <div class="input-group" style="border:none;">
+        <label>Thêm mốc thời gian (Checkpoint):</label>
+        <div style="display:flex; gap:5px;">
+            <input type="text" id="new-cp-time" placeholder="08:00" style="flex:1;">
+            <input type="text" id="new-cp-task" placeholder="Nhiệm vụ" style="flex:2;">
+            <button onclick="addCP()" style="background:var(--accent); color:white; width:40px;">+</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let state = JSON.parse(localStorage.getItem('lifeQuestV4')) || {
+        name: "Chiến Binh", exp: 0, lvl: 1, currentIdx: 0, theme: "dark",
+        bossName: "BOSS", bossReq: 150, lvlReward: "Nghỉ ngơi 15 phút",
+        cps: [
+            {t:"08:00", d:"Thức dậy"}, {t:"08:30", d:"Ăn sáng"}, {t:"09:00", d:"Làm bài tập"},
+            {t:"11:00", d:"Ăn trưa"}, {t:"12:00", d:"Ngủ trưa"}, {t:"15:30", d:"Đi học"},
+            {t:"18:30", d:"Đi về"}, {t:"19:30", d:"Ăn tối"}, {t:"20:00", d:"Học IELTS"},
+            {t:"22:00", d:"Thưởng bản thân"}, {t:"22:30", d:"Xem phim"}, {t:"23:30", d:"Đi ngủ"}
+        ],
+        acts: [
+            {n:"Học 10 từ vựng", p:20}, {n:"Luyện Listening", p:30}
+        ]
+    };
+
+    function save() {
+        localStorage.setItem('lifeQuestV4', JSON.stringify(state));
+        render();
+    }
+
+    function render() {
+        document.body.setAttribute('data-theme', state.theme);
+        document.getElementById('user-name').innerText = state.name;
+        document.getElementById('exp-display').innerText = state.exp;
+        document.getElementById('lvl-display').innerText = state.lvl;
+        
+        document.getElementById('boss-name-display').innerText = state.bossName;
+        document.getElementById('boss-name-input').value = state.bossName;
+        document.getElementById('boss-req-display').innerText = state.bossReq;
+        document.getElementById('boss-req-input').value = state.bossReq;
+        
+        document.getElementById('reward-input').value = state.lvlReward;
+
+        const cpDiv = document.getElementById('cp-list');
+        cpDiv.innerHTML = state.cps.map((c, i) => `
+            <div class="item ${i === state.currentIdx ? 'active' : ''}">
+                <span>[${c.t}] ${c.d}</span>
+                <span class="delete-btn" onclick="deleteCP(${i})">×</span>
+            </div>`).join('');
+
+        const actDiv = document.getElementById('act-list');
+        actDiv.innerHTML = state.acts.map((a, i) => `
+            <div class="item">
+                <span onclick="addExp(${a.p}, '${a.n}')" style="cursor:pointer; color:var(--accent)">➕ ${a.n} (+${a.p} EXP)</span>
+                <span class="delete-btn" onclick="deleteAct(${i})">×</span>
+            </div>`).join('');
+    }
+
+    function toggleTheme() { state.theme = state.theme === "dark" ? "light" : "dark"; save(); }
+    function changeName() { let n = prompt("Tên của bạn:", state.name); if(n) {state.name = n; save();} }
+    
+    function updateBossInfo() { 
+        state.bossName = document.getElementById('boss-name-input').value || "BOSS";
+        state.bossReq = parseInt(document.getElementById('boss-req-input').value) || 150;
+        save(); 
+    }
+
+    function updateReward() { state.lvlReward = document.getElementById('reward-input').value; save(); }
+
+    function addExp(p, title) {
+        state.exp += p;
+        document.getElementById('log').innerText = `+${p} EXP từ: ${title}`;
+        if(state.exp >= state.lvl * 100) {
+            state.lvl++;
+            alert(`🎉 CHÚC MỪNG ${state.name.toUpperCase()} LÊN CẤP ${state.lvl}!\n🎁 Phần thưởng: ${state.lvlReward}`);
+        }
+        save();
+    }
+
+    function nextCP() { 
+        if(state.currentIdx < state.cps.length-1) {
+            state.currentIdx++; 
+            document.getElementById('log').innerText = `Tới mốc: ${state.cps[state.currentIdx].d}`;
+            save(); 
+        } else alert("Bạn đã hoàn thành lộ trình ngày!");
+    }
+
+    function fightBoss() {
+        if(state.exp >= state.bossReq) {
+            state.exp -= state.bossReq;
+            alert(`⚔️ CHIẾN THẮNG ${state.bossName.toUpperCase()}!\nBạn đã tiêu diệt quái vật thành công!`);
+        } else alert(`Bạn cần đủ ${state.bossReq} EXP để đánh ${state.bossName}!`);
+        save();
+    }
+
+    function addAct() {
+        let n = document.getElementById('new-act-name').value;
+        let p = parseInt(document.getElementById('new-act-exp').value);
+        if(n && p) { state.acts.push({n, p}); save(); document.getElementById('new-act-name').value=''; document.getElementById('new-act-exp').value=''; }
+    }
+
+    function addCP() {
+        let t = document.getElementById('new-cp-time').value;
+        let d = document.getElementById('new-cp-task').value;
+        if(t && d) { state.cps.push({t, d}); state.cps.sort((a,b)=>a.t.localeCompare(b.t)); save(); }
+    }
+
+    function deleteCP(i) { state.cps.splice(i, 1); save(); }
+    function deleteAct(i) { state.acts.splice(i, 1); save(); }
+    function resetDay() { state.currentIdx = 0; save(); }
+
+    render();
+</script>
+</body>
+</html>
